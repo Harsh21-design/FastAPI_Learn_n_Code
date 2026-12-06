@@ -41,19 +41,21 @@ def get_all_patients():
 #         "Error":f"Patient with ID '{patients_id}' is NOT FOUND!"
 #     }
 
+# Path Parameter
 # get single patients : proper PATH validation & Custom HTTP Exception
 @app.get("/patients/{patients_id}")
-def get_patient(patients_id: str = Path(...,description="ID of the Patient in the Database",example="P001")):
+def get_patient(patients_id: str = Path(...,description="ID of the Patient in the Database",example="P001",min_length=4,max_length=4)):
     patients = load_patients_data()
     if patients_id in patients:
         return patients[patients_id]
     
     # HTTP Error Response ->status code
     raise HTTPException(status_code=404,detail=f"Patient with ID '{patients_id}' is NOT FOUND!")
-
+                        
+# Query Parameter
 # get sorted patients : Example of Query Params
-@app.get("/sort")
-def get_sorted_patients(sort_by: str = Query(..., description="Sort on the basis of height,weight or age"),order_by: str = Query('asc', description="Sort in asc or desc order" )):
+@app.get("/patients_sort")
+def get_sorted_patients(sort_by: str = Query(..., description="Sort on the basis of height,weight or age",example="age"),order_by: str = Query('asc', description="Sort in asc or desc order" )):
     # valid sorting field in url
     valid_sorted_fields = ['weight','height','age']
 

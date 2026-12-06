@@ -16,4 +16,4 @@
 #     }
 
 # Command: Run the code
-# uvicorn main:app.py
+# uvicorn main:app --reload
