@@ -105,24 +105,28 @@ If `@classmethod` is on top, `@field_validator` runs first on a plain function, 
 
 ---
 
-## 5. `@model_validator(mode='after')` (`03_model_validator.py`)
-Use `@model_validator` when validation depends on **multiple fields together** (e.g., *if `age > 60`, then `contact_details` must include an `emergency_number`*).
+## 5. `@model_validator` (`mode='before'` vs `mode='after'`) (`03_model_validator.py`)
+Use `@model_validator` when validation or transformation depends on **multiple fields together** (e.g., *if `age > 60`, then `contact_details` must include an `emergency_number`*).
 
-- With `mode='after'`, all individual fields have already been validated and converted, so the method receives `self` (the full model instance) and can inspect any combination of fields.
-- Note: `@model_validator(mode='after')` does **not** print anything to the console by itself—console output comes from your own functions (like `insert_patient_data(patient1)`).
-
----
-
-## 6. Quick Git & Terminal Tips
-- **Running Python scripts:** Use `python .\01_pydantic_why.py` (do not write `python run ...`, as Python will look for a file named `run`).
-- **Removing `.venv` from GitHub without deleting it locally:**
-  ```powershell
-  git rm -r --cached .venv
-  git commit -m "Remove .venv from git tracking"
-  git push
+- **`mode='before'` (Runs BEFORE field validation):**
+  - Receives `cls` and the **raw input data** (usually a `dict`) *before* Pydantic validates or converts any individual fields.
+  - Requires `@classmethod` (just like `@field_validator`), because the model instance (`self`) does not exist yet.
+  - Useful for cleaning, normalizing, or restructuring raw input data before field-level type checking runs.
+  ```python
+  @model_validator(mode='before')
+  @classmethod
+  def check_raw_data(cls, data):
+      # 'data' is the raw dict before field validation
+      return data
   ```
-- **Renaming local branch `master` to `main`:**
-  ```powershell
-  git branch -M main
-  git push -u origin main
+
+- **`mode='after'` (Runs AFTER field validation):**
+  - Runs *after* all individual fields have been validated and type-converted.
+  - Receives `self` (the full validated model instance), so you can access fields directly with dot notation (`self.age`, `self.contact_details`) and `return self`.
+  ```python
+  @model_validator(mode='after')
+  def validate_emergency_contact(self):
+      if self.age > 60 and 'emergency_number' not in self.contact_details:
+          raise ValueError('Patients over 60 must have an emergency_number')
+      return self
   ```
