@@ -14,12 +14,20 @@ class Patients(BaseModel):
     # model validator: combines multiple/all model field for single function to perform data validation
 
     #exam: validate patient's age and contact detail(phone)
-    @model_validator(mode='after')
-    def validate_emergency_contact(cls, model):
-        if model.age > 60 and 'emergency_number' not in model.contact_details:
-            raise ValueError("Patient older than 60 must have an emergeny contact")
-        else:
-            return model
+    # @model_validator(mode='after')
+    # def validate_emergency_contact(cls, model):
+    #     if model.age > 60 and 'emergency_number' not in model.contact_details:
+    #         raise ValueError("Patient older than 60 must have an emergeny contact")
+    #     else:
+    #         return model
+
+    #if mode=before
+    @model_validator(mode='before')
+    @classmethod
+    def validate_emergency_number(cls, data):
+        if int(data.get('age', 0)) > 60 and 'emergency_number' not in data.get('contact_details',{}):
+            raise ValueError ('Patient older than 60 must have an emergency number')
+        return data
 
         
 def insert_patient_data(patient1: Patients):
