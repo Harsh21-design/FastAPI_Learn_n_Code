@@ -1,6 +1,38 @@
 from fastapi import FastAPI, Path, HTTPException, Query
+from pydantic import BaseModel, Field, computed_field
+from typing import Annotated, Literal
+from fastapi.responses import JSONResponse
 import json
+
 app = FastAPI()
+
+#pydantic base modal
+class Patient(BaseModel):
+
+    id: Annotated[str, Field(...,description='ID of the patient',examples=['P001'])]
+    name: Annotated[str, Field(...,description='Name of the patient')]
+    city: Annotated[str, Field(...,description='Living place of the patient')]
+    age: Annotated[int, Field(...,gt=0,lt=100,description='Age of the patient')]
+    gender: Annotated[Literal['male','female','others'], Field(...,description='Gender of the patient')]
+    height: Annotated[float, Field(...,gt=0,description='Height of the patient in mtr')]
+    weight: Annotated[float, Field(...,gt=0,description='Weight of the patient in kgs')]
+
+    #calculate bmi & verdict 
+    @computed_field
+    @property
+    def bmi(self) -> float:
+        bmi = round(self.weight/(self.height**2),2)
+        return bmi
+
+    @computed_field
+    @property
+    def verdict(self) -> str:
+        if self.bmi < 18.5:
+            return 'Underweight'
+        elif self.bmi < 30:
+            return 'Normal'
+        else:
+            return 'Obese'
 
 # Load Patient Data
 def load_patients_data():
@@ -8,6 +40,11 @@ def load_patients_data():
         patients_data = json.load(file)
 
     return patients_data
+
+# Save Patient Data
+def save_patients_data(data):
+    with open("patients.json","w") as file:
+        json.dump(data, file)
 
 # home page
 @app.get("/")
@@ -44,7 +81,7 @@ def get_all_patients():
 # Path Parameter
 # get single patients : proper PATH validation & Custom HTTP Exception
 @app.get("/patients/{patients_id}")
-def get_patient(patients_id: str = Path(...,description="ID of the Patient in the Database",example="P001",min_length=4,max_length=4)):
+def get_patient(patients_id: str = Path(...,description="ID of the Patient in the Database",examples=["P001"],min_length=4,max_length=4)):
     patients = load_patients_data()
     if patients_id in patients:
         return patients[patients_id]
@@ -55,7 +92,7 @@ def get_patient(patients_id: str = Path(...,description="ID of the Patient in th
 # Query Parameter
 # get sorted patients : Example of Query Params
 @app.get("/patients_sort")
-def get_sorted_patients(sort_by: str = Query(..., description="Sort on the basis of height,weight or age",example="age"),order_by: str = Query('asc', description="Sort in asc or desc order" )):
+def get_sorted_patients(sort_by: str = Query(..., description="Sort on the basis of height,weight or age",examples=["age"]),order_by: str = Query('asc', description="Sort in asc or desc order" )):
     # valid sorting field in url
     valid_sorted_fields = ['weight','height','age']
 
@@ -83,3 +120,27 @@ def get_sorted_patients(sort_by: str = Query(..., description="Sort on the basis
     
     # example endpoint for testing
     # http://127.0.0.1:8000/sort?sort_by=height&order_by=desc
+
+# Create a new patient - post a new pateint request
+@app.post('/create')
+def create_patient(patient: Patient):
+
+    # load existing data
+    patients_data = load_patients_data()
+
+    # check if already patient exists in data
+    if patient.id in patients_data:
+        raise HTTPException(status_code=400,detail=f"Patient with ID {patient.id} already exists") 
+
+    # new patient in the database
+    patients_data[patient.id] = patient.model_dump(exclude=[id])
+
+    #save the patient data
+    save_patients_data(patients_data)
+
+    ## JSON Response ->status code
+    return JSONResponse(
+        status_code=201,
+        content={
+        "message": f"Patient with ID {patient.id} created successfully!"
+        })
